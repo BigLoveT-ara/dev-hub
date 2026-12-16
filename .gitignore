@@ -1,0 +1,16 @@
+# Python 运行时缓存
+__pycache__/
+*.py[cod]
+
+# 本机运行时数据：SQLite 数据库（含站点配置/访问记录）、WAL、日志
+data/
+
+# 临时测试目录、截图、无头浏览器配置
+.tmp-*
+*.png.bak
+
+# Windows / 编辑器
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

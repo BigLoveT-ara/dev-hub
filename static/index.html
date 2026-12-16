@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LocalHub · 本地网站聚合管理</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><span></span><span></span><span></span><span></span></div>
+      <div><div class="brand-name">LocalHub</div><div class="brand-sub">本地网站聚合管理</div></div>
+    </div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input id="search" type="search" placeholder="搜索名称、地址、标签、描述…" autocomplete="off">
+      <kbd>/</kbd>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="btnCheckAll" title="立即检测所有站点状态">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg><span>检测</span>
+      </button>
+      <button class="btn ghost icon-only" id="btnStopAll" title="停止全部服务（含前台窗口）">
+        <svg viewBox="0 0 24 24" class="ico"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
+      </button>
+      <button class="btn ghost icon-only" id="btnTheme" title="切换主题">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+      </button>
+      <button class="btn ghost" id="btnTools" title="工具库：扫描本地工具目录、检测变更、读取 README">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path></svg><span>工具库</span>
+      </button>
+      <button class="btn ghost icon-only" id="btnSettings" title="设置 / 备份">
+        <svg viewBox="0 0 24 24" class="ico"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.4-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+      <button class="btn primary" id="btnAdd">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"></path></svg><span>新增站点</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="body">
+    <aside class="sidebar">
+      <div class="side-title">分类</div>
+      <nav id="catList"></nav>
+      <div class="side-divider"></div>
+      <div class="side-title">状态概览</div>
+      <div class="stat-box" id="statBox"></div>
+      <div class="side-foot">
+        <div class="side-hint">服务运行于 <b id="hubAddr">127.0.0.1:8787</b></div>
+        <div class="side-hint" id="lastCheck">尚未检测</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content-head">
+        <div>
+          <h1 id="viewTitle">全部站点</h1>
+          <p class="subtitle" id="viewSub">集中管理你的本地站点与服务</p>
+        </div>
+        <div class="head-right">
+          <span class="filter-chip" id="onlineOnlyToggle" title="只看在线站点">● 仅在线</span>
+          <select id="sortSel" class="select-sm">
+            <option value="custom">自定义排序</option>
+            <option value="name">按名称</option>
+            <option value="status">按状态</option>
+            <option value="visits">按访问次数</option>
+          </select>
+        </div>
+      </div>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty hidden">
+        <div class="empty-ico">▦</div>
+        <h3>这里还没有站点</h3>
+        <p>点击右上角「新增站点」，把你的本地网站登记进来</p>
+        <button class="btn primary" onclick="document.getElementById('btnAdd').click()">添加第一个站点</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 站点编辑弹窗 -->
+<div class="modal-mask hidden" id="siteModal">
+  <div class="modal">
+    <div class="modal-head"><h2 id="modalTitle">新增站点</h2><button class="close" data-close>×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="f_id">
+      <div class="form-grid">
+        <label class="field span2"><span>站点类型</span>
+          <select id="f_mode">
+            <option value="url">HTTP 服务 / 外部地址（已有服务，或需启动命令）</option>
+            <option value="folder">本地文件夹 · 内置托管（推荐，自动获得 http 地址）</option>
+            <option value="file">本地文件 · 浏览器直开（file://）</option>
+            <option value="script">Python 脚本 / Mock 服务（快速启动）</option>
+          </select>
+        </label>
+        <label class="field span2"><span>站点名称 <i>*</i></span><input id="f_name" placeholder="例如：报表看板"></label>
+        <label class="field span2" id="field_url"><span>访问地址</span><input id="f_url" placeholder="http://127.0.0.1:8080 或 localhost:8080"></label>
+        <label class="field" id="field_entry"><span>入口文件</span><input id="f_entry" placeholder="index.html"></label>
+        <label class="field"><span>分类</span><input id="f_category" list="catOptions" placeholder="如：工具 / 项目 / 演示"><datalist id="catOptions"></datalist></label>
+        <label class="field"><span>标签（逗号分隔）</span><input id="f_tags" placeholder="内部, 常用, Vue"></label>
+        <label class="field"><span>图标（emoji 或单字）</span><input id="f_icon" placeholder="🧩"></label>
+        <label class="field"><span>主题色</span><div class="color-row"><input type="color" id="f_colorPicker" value="#2563eb"><input id="f_color" placeholder="#2563eb"></div></label>
+        <label class="field span2"><span>描述</span><input id="f_description" placeholder="一句话说明这个站点是做什么的"></label>
+        <label class="field span2" id="field_local_path"><span>本地目录 <i id="pathRequired">*</i></span><input id="f_local_path" placeholder="D:\sites\my-page（含 index.html 的文件夹）"></label>
+        <div class="launch-section" id="launchSection">
+          <div class="section-title span2">服务启动配置 <small>仅「需要 HTTP 服务」的站点需要填</small></div>
+          <label class="field span2"><span>启动命令</span><input id="f_launch_cmd" placeholder='python -m http.server 8080 --directory "D:\projects\my-site"'></label>
+          <label class="field"><span>工作目录</span><input id="f_launch_cwd" placeholder="留空则用本地目录"></label>
+          <label class="field"><span>端口（备注用）</span><input id="f_port" type="number" placeholder="8080"></label>
+        </div>
+        <div class="launch-section" id="scriptSection">
+          <div class="section-title span2">脚本 / Mock 服务配置</div>
+          <label class="field span2"><span>根路径 <i>*</i></span><input id="f_root_path" placeholder="D:\projects\mock-server（启动指令的工作目录）"></label>
+          <label class="field span2"><span>启动指令 <i>*</i></span><input id="f_script_cmd" placeholder="python mock_server.py --port 9001"></label>
+          <label class="field"><span>运行方式</span>
+            <select id="f_run_mode">
+              <option value="background">后台隐藏运行（输出写日志）</option>
+              <option value="foreground">前台控制台窗口（可见输出）</option>
+            </select>
+          </label>
+          <label class="field"><span>停止方式</span>
+            <select id="f_stop_mode">
+              <option value="kill">直接结束进程树 / 关闭窗口</option>
+              <option value="command">先执行停止指令（优雅关闭）</option>
+            </select>
+          </label>
+          <label class="field span2" id="field_stop_cmd"><span>停止指令</span><input id="f_stop_cmd" placeholder="例如：python shutdown.py 或 curl http://127.0.0.1:9001/shutdown"></label>
+          <label class="field span2" id="field_script_url"><span>访问地址（可选，填了才做 HTTP 状态检测）</span><input id="f_script_url" placeholder="http://127.0.0.1:9001"></label>
+          <label class="field"><span>端口（备注用）</span><input id="f_script_port" type="number" placeholder="9001"></label>
+        </div>
+        <label class="checks span2">
+          <label id="autoStartWrap"><input type="checkbox" id="f_auto_start"> 随 LocalHub 开机自启该服务</label>
+          <label><input type="checkbox" id="f_pinned"> 置顶显示</label>
+        </label>
+        <p class="mode-tip span2" id="modeTip"></p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger ghost hidden" id="btnDelete">删除站点</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日志抽屉 -->
+<div class="drawer-mask hidden" id="logDrawer">
+  <div class="drawer">
+    <div class="drawer-head"><h2 id="logTitle">运行日志</h2><div><button class="btn ghost sm" id="btnClearLog">清空</button><button class="close" data-close>×</button></div></div>
+    <pre id="logContent">加载中…</pre>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal-mask hidden" id="settingsModal">
+  <div class="modal narrow">
+    <div class="modal-head"><h2>设置与备份</h2><button class="close" data-close>×</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <label class="field"><span>自动检测间隔（秒）</span><input id="s_interval" type="number" min="10" value="60"></label>
+        <label class="field"><span>探测超时（秒）</span><input id="s_timeout" type="number" min="1" step="0.5" value="2"></label>
+        <label class="checks span2"><label><input type="checkbox" id="s_auto_check" checked> 启用后台自动检测</label></label>
+      </div>
+      <div class="section-title">工具库 <small>本地工具目录的父文件夹</small></div>
+      <div class="scan-row"><input id="s_tools_root" placeholder="D:\WorkSpace\dev-tools"><button class="btn ghost sm" id="btnOpenTools">打开工具库</button></div>
+      <p class="tip">在「工具库」面板里手动扫描该目录，读取 README 说明，并按内容提示是否登记为网页或脚本服务。扫描结果即时读取，不落库。</p>
+      <div class="section-title">数据管理</div>
+      <div class="backup-row">
+        <button class="btn ghost" id="btnExport">导出备份 JSON</button>
+        <button class="btn ghost" id="btnImport">导入备份（合并）</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+      <p class="tip">数据存放在 <code>local-hub/data/hub.db</code>（SQLite3），日志在 <code>data/logs/</code>。导入合并按站点名称去重。</p>
+      <div class="section-title">分类管理</div>
+      <div id="catManager" class="cat-manager"></div>
+      <div class="add-cat"><input id="newCatName" placeholder="新分类名称"><button class="btn ghost sm" id="btnAddCat">添加</button></div>
+
+      <div class="section-title">批量导入本地文件夹 <small>扫描含 index.html 的目录</small></div>
+      <div class="scan-row"><input id="scanPath" placeholder="父目录，例如 D:\sites"><button class="btn ghost sm" id="btnScan">扫描</button></div>
+      <div class="scan-opts">
+        <label><input type="checkbox" id="scanRecursive" checked> 含子目录</label>
+        <select id="scanMode"><option value="folder">内置托管</option><option value="file">浏览器直开</option></select>
+        <input id="scanCategory" placeholder="归入分类（可选）">
+      </div>
+      <div id="scanResult" class="scan-result"></div>
+      <button class="btn primary sm" id="btnImportFolders" hidden>导入选中项</button>
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button class="btn ghost" data-close>关闭</button><button class="btn primary" id="btnSaveSettings">保存设置</button></div>
+  </div>
+</div>
+
+<!-- 工具库面板 -->
+<div class="modal-mask hidden" id="toolsModal">
+  <div class="modal wide">
+    <div class="modal-head"><h2>工具库 · 本地工具扫描</h2><button class="close" data-close>×</button></div>
+    <div class="modal-body">
+      <div class="tools-bar">
+        <input id="toolsRoot" placeholder="工具库根目录">
+        <select id="toolsDepth" class="select-sm">
+          <option value="1">仅一级子目录</option>
+          <option value="2">含二级子目录</option>
+        </select>
+        <button class="btn primary sm" id="btnToolsScan">扫描</button>
+        <span class="spacer"></span>
+        <span class="tools-filter">即时读取目录，不保存扫描记录</span>
+      </div>
+      <div id="toolsSummary" class="tools-summary">配置根目录后点击「扫描」，查看各工具文件夹的内容与登记建议。</div>
+      <div id="toolsList" class="tools-list"></div>
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast-wrap"></div>
+<script src="/app.js"></script>
+</body>
+</html>
