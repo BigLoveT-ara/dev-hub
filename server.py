@@ -92,6 +92,9 @@ def log(msg):
         pass
 
 
+MAX_BODY = 8 * 1024 * 1024
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "LocalHub/1.0"
     protocol_version = "HTTP/1.1"
@@ -130,12 +133,58 @@ class Handler(BaseHTTPRequestHandler):
     def fail(self, msg, code=400):
         self._send(code, {"ok": False, "error": str(msg)})
 
+    def _read_body(self):
+        """统一读掉整个请求体。
+
+        HTTP/1.1 默认 keep-alive：若某个 POST 分支不读 body，残留字节会被
+        BaseHTTPRequestHandler 当成下一个请求行的一部分（如 '{}GET ...'），
+        导致 501 Unsupported method / 400 Bad request syntax。
+        """
+        self._body = b""
+        try:
+            te = (self.headers.get("Transfer-Encoding") or "").lower()
+            if "chunked" in te:
+                chunks = []
+                while True:
+                    line = self.rfile.readline(65537)
+                    if not line:
+                        break
+                    try:
+                        size = int(line.strip().split(b";")[0], 16)
+                    except ValueError:
+                        break
+                    if size == 0:
+                        while True:  # 消费 trailer
+                            t = self.rfile.readline(65537)
+                            if t in (b"\r\n", b"\n", b""):
+                                break
+                        break
+                    chunks.append(self.rfile.read(size))
+                    self.rfile.read(2)  # CRLF
+                self._body = b"".join(chunks)[:MAX_BODY]
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                n = 0
+            if n <= 0:
+                return
+            self._body = self.rfile.read(min(n, MAX_BODY))
+            rest = n - MAX_BODY  # 超限时把剩余也读完，避免残留污染
+            while rest > 0:
+                chunk = self.rfile.read(min(rest, 65536))
+                if not chunk:
+                    break
+                rest -= len(chunk)
+        except Exception as e:
+            log("读取请求体失败: %r" % e)
+            self._body = b""
+
     def body_json(self):
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            if not n:
+            if not getattr(self, "_body", b""):
                 return {}
-            return json.loads(self.rfile.read(n).decode("utf-8"))
+            return json.loads(self._body.decode("utf-8"))
         except Exception as e:
             raise ValueError("请求体不是合法 JSON: %s" % e)
 
@@ -146,6 +195,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self): self.dispatch("DELETE")
 
     def dispatch(self, method):
+        self._read_body()
         try:
             parsed = urllib.parse.urlparse(self.path)
             path = urllib.parse.unquote(parsed.path).rstrip("/") or "/"
