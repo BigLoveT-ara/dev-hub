@@ -207,10 +207,48 @@ code{background:var(--panel-2);border:1px solid var(--border);padding:1px 5px;bo
 .tool-actions .btn{height:28px;font-size:11.5px;padding:0 10px}
 .tool-hint{font-size:11px;color:var(--muted);margin-right:auto;align-self:center}
 
+/* 分组卡片 · 备忘录 */
+.badge-vault{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600;white-space:nowrap;flex:none;background:rgba(139,92,246,.12);color:#8b5cf6}
+.mini.memo-main{color:var(--primary);font-weight:600}
+.mini.memo-main:hover{background:var(--primary-soft)}
+.vault-head-right{display:flex;align-items:center;gap:12px}
+.vault-env{font-size:11.5px;color:var(--muted);background:var(--panel-2);border:1px solid var(--border);border-radius:20px;padding:3px 10px}
+.vault-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.vault-tab{height:34px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;font-weight:500;white-space:nowrap}
+.vault-tab:hover{color:var(--text)}
+.vault-tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.vault-tab span{font-size:10.5px;background:var(--panel-2);border:1px solid var(--border);border-radius:20px;padding:1px 6px;margin-left:3px;font-variant-numeric:tabular-nums}
+.vault-safe{font-size:11px;color:var(--muted);white-space:nowrap;padding-bottom:6px}
+.vault-pane{min-height:210px}
+.vault-list{display:flex;flex-direction:column;gap:9px}
+.vault-row{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:10px 11px;background:var(--panel-2)}
+.vault-row-fields{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:1;min-width:0}
+.vault-row[data-kind="links"] .v-in:nth-child(3){grid-column:span 2}
+.v-in{height:32px;min-width:0;border:1px solid var(--border-2);background:var(--panel);border-radius:7px;padding:0 9px;font-size:12.5px;outline:none;transition:.15s;width:100%}
+.v-in:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.v-in.v-url{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.v-secret{display:flex;gap:5px;min-width:0}
+.v-secret .v-in{flex:1}
+.vault-row-ops{display:flex;flex-direction:column;gap:4px;flex:none}
+.v-op{width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--border);background:var(--panel);border-radius:7px;color:var(--muted);cursor:pointer;flex:none;padding:0}
+.v-op:hover{color:var(--primary);border-color:var(--primary);background:var(--primary-soft)}
+.v-op.danger:hover{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.v-op .ico{width:14px;height:14px}
+.v-secret .v-op{height:32px;width:32px}
+.vault-empty{font-size:12px;color:var(--muted);text-align:center;padding:26px 10px;border:1px dashed var(--border-2);border-radius:10px;background:var(--panel-2)}
+.vault-add{margin-top:10px}
+.vault-textarea{width:100%;min-height:260px;resize:vertical;border:1px solid var(--border-2);background:var(--panel-2);border-radius:9px;padding:12px;outline:none;font:13px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.vault-textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:var(--panel)}
+.vault-foot-tip{font-size:11.5px;color:var(--muted)}
+
 @media(max-width:1100px){#btnTools span,.head-right .filter-chip{display:none}}
 @media(max-width:900px){
   .sidebar{width:64px;padding:16px 8px}.side-title,.stat-box,.side-foot,.cat-count,.cat-item span:not(.cat-dot){display:none}
   .cat-item{justify-content:center;padding:10px}.cat-dot{width:10px;height:10px}.topbar{gap:12px;padding:0 14px}.brand>div:last-child{display:none}.main{padding:20px 16px 50px}
   .form-grid{grid-template-columns:1fr}.field.span2,.checks.span2,.section-title.span2{grid-column:span 1}
   .tools-list{grid-template-columns:1fr}
+  .vault-row-fields{grid-template-columns:1fr}
+  .vault-row[data-kind="links"] .v-in:nth-child(3){grid-column:span 1}
+  .vault-safe{display:none}
+  .vault-row-ops{flex-direction:row}
 }

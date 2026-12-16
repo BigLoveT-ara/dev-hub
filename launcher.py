@@ -204,6 +204,8 @@ def probe(site, timeout=None):
         if is_pid_alive(site.get("pid")):
             return "running", None, "进程运行中"
         return "stopped", None, "未运行"
+    if mode == "vault":
+        return "local", None, "分组卡片（不做 HTTP 探测）"
     if mode == "file":
         entry = (site.get("entry") or "index.html").lstrip("/\\")
         p = os.path.abspath(os.path.join(site.get("local_path") or "", entry))

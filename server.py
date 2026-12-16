@@ -372,6 +372,16 @@ class Handler(BaseHTTPRequestHandler):
             if action == "visit" and method == "POST":
                 db.record_visit(sid)
                 return self.ok({"site": db.get_site(sid)})
+            # 环境分组的备忘录：网址收藏 / 账号密码 / 自由备忘
+            if action == "vault":
+                if (site.get("mode") or "url") != "vault":
+                    return self.fail("该站点不是「分组」类型")
+                if method == "GET":
+                    return self.ok({"vault": site["vault"]})
+                if method == "PUT":
+                    d = self.body_json()
+                    vault = d.get("vault", d)
+                    return self.ok({"site": db.update_site(sid, {"vault": vault})})
             if action == "logs":
                 if method == "GET":
                     return self.ok({"logs": launcher.read_logs(sid, (q.get("lines") or ["200"])[0])})

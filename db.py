@@ -24,7 +24,34 @@ SITE_FIELDS = (
     "sort_order", "pinned", "status", "latency_ms", "last_checked",
     "last_status_text", "pid", "visits", "mode", "entry",
     "run_mode", "root_path", "stop_mode", "stop_cmd",
+    "vault",  # 虚拟字段：实际存 vault_data (JSON)
 )
+
+VAULT_LINK_FIELDS = ("name", "url", "note")
+VAULT_ACCOUNT_FIELDS = ("name", "username", "password", "note")
+
+
+def clean_vault(v):
+    """规范化分组卡片备忘录数据：{"links":[], "accounts":[], "memo":""}。"""
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except Exception:
+            v = {}
+    if not isinstance(v, dict):
+        v = {}
+    out = {"links": [], "accounts": [], "memo": str(v.get("memo") or "")}
+    src_links = v.get("links")
+    src_accounts = v.get("accounts")
+    if isinstance(src_links, list):
+        for it in src_links:
+            if isinstance(it, dict):
+                out["links"].append({k: str(it.get(k) or "") for k in VAULT_LINK_FIELDS})
+    if isinstance(src_accounts, list):
+        for it in src_accounts:
+            if isinstance(it, dict):
+                out["accounts"].append({k: str(it.get(k) or "") for k in VAULT_ACCOUNT_FIELDS})
+    return out
 
 
 def _now():
@@ -74,6 +101,7 @@ def init_db():
             root_path TEXT NOT NULL DEFAULT '',
             stop_mode TEXT NOT NULL DEFAULT 'kill',
             stop_cmd TEXT NOT NULL DEFAULT '',
+            vault_data TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
@@ -105,6 +133,7 @@ def init_db():
             ("root_path", "TEXT NOT NULL DEFAULT ''"),
             ("stop_mode", "TEXT NOT NULL DEFAULT 'kill'"),
             ("stop_cmd", "TEXT NOT NULL DEFAULT ''"),
+            ("vault_data", "TEXT NOT NULL DEFAULT ''"),
         ):
             if col not in cols:
                 c.execute("ALTER TABLE sites ADD COLUMN %s %s" % (col, ddl))
@@ -137,9 +166,12 @@ def _row(r):
     elif mode == "file":
         p = os.path.abspath(os.path.join(d.get("local_path") or "", entry))
         d["resolved_url"] = "file:///" + quote(p.replace("\\", "/"), safe="/:")
+    elif mode == "vault":
+        d["resolved_url"] = ""
     else:
         u = (d.get("url") or "").strip()
         d["resolved_url"] = u if "://" in u else ("http://" + u if u else "")
+    d["vault"] = clean_vault(d.pop("vault_data", ""))
     return d
 
 
@@ -163,6 +195,9 @@ def _clean(data, existing=None):
     for f in SITE_FIELDS:
         if f in data:
             v = data[f]
+            if f == "vault":
+                out["vault_data"] = json.dumps(clean_vault(v), ensure_ascii=False)
+                continue
             if f == "tags":
                 v = json.dumps(v if isinstance(v, list) else [], ensure_ascii=False)
             elif f in ("auto_start", "pinned"):
@@ -342,6 +377,9 @@ def stats():
         "running": sum(1 for s in sites if s["pid"]),
         "hosted": sum(1 for s in sites if (s.get("mode") or "url") == "folder"),
         "local": sum(1 for s in sites if (s.get("mode") or "url") == "file"),
+        "vaults": sum(1 for s in sites if (s.get("mode") or "url") == "vault"),
+        "vault_links": sum(len(s["vault"]["links"]) for s in sites if (s.get("mode") or "url") == "vault"),
+        "vault_accounts": sum(len(s["vault"]["accounts"]) for s in sites if (s.get("mode") or "url") == "vault"),
         "categories": len(set(s["category"] for s in sites if s["category"])) ,
         "checked_at": _now() if sites else None,
     }

@@ -94,6 +94,7 @@
             <option value="folder">本地文件夹 · 内置托管（推荐，自动获得 http 地址）</option>
             <option value="file">本地文件 · 浏览器直开（file://）</option>
             <option value="script">Python 脚本 / Mock 服务（快速启动）</option>
+            <option value="vault">网址 / 账号分组（自定义分组名 + 备忘录）</option>
           </select>
         </label>
         <label class="field span2"><span>站点名称 <i>*</i></span><input id="f_name" placeholder="例如：报表看板"></label>
@@ -212,6 +213,42 @@
       <div id="toolsList" class="tools-list"></div>
     </div>
     <div class="modal-foot"><div class="spacer"></div><button class="btn ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<!-- 分组卡片 · 备忘录弹窗（网址收藏 / 账号密码 / 备忘文本） -->
+<div class="modal-mask hidden" id="vaultModal">
+  <div class="modal wide">
+    <div class="modal-head">
+      <h2 id="vaultTitle">备忘录</h2>
+      <div class="vault-head-right"><span class="vault-env" id="vaultEnv"></span><button class="close" data-close>×</button></div>
+    </div>
+    <div class="modal-body">
+      <div class="vault-tabs">
+        <button class="vault-tab active" data-vt="links">网址收藏 <span id="vtLinks">0</span></button>
+        <button class="vault-tab" data-vt="accounts">账号密码 <span id="vtAccounts">0</span></button>
+        <button class="vault-tab" data-vt="memo">备忘录</button>
+        <span class="spacer"></span>
+        <span class="vault-safe">仅保存在本机 hub.db，密码默认隐藏</span>
+      </div>
+      <div class="vault-pane" id="vaultPaneLinks">
+        <div class="vault-list" id="vaultLinks"></div>
+        <button class="btn ghost sm vault-add" id="btnAddLink">+ 添加网址</button>
+      </div>
+      <div class="vault-pane hidden" id="vaultPaneAccounts">
+        <div class="vault-list" id="vaultAccounts"></div>
+        <button class="btn ghost sm vault-add" id="btnAddAccount">+ 添加账号</button>
+      </div>
+      <div class="vault-pane hidden" id="vaultPaneMemo">
+        <textarea id="vaultMemo" class="vault-textarea" placeholder="记录这个分组相关的说明、地址、注意事项、临时口令等…"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="vault-foot-tip" id="vaultFootTip"></span>
+      <div class="spacer"></div>
+      <button class="btn ghost" data-close>关闭</button>
+      <button class="btn primary" id="btnSaveVault">保存备忘录</button>
+    </div>
   </div>
 </div>
 

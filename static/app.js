@@ -50,6 +50,9 @@ function renderSide() {
     ...(S.sites.some(s => s.mode === 'script')
       ? [{ key: '__scripts__', name: '脚本服务', color: '#c2620b', n: S.sites.filter(s => s.mode === 'script').length }]
       : []),
+    ...(S.sites.some(s => s.mode === 'vault')
+      ? [{ key: '__vaults__', name: '分组卡片', color: '#8b5cf6', n: S.sites.filter(s => s.mode === 'vault').length }]
+      : []),
     ...S.categories.map(c => ({ key: c.name, name: c.name, color: c.color || '', n: counts[c.name] || 0 })),
     ...(counts[''] ? [{ key: '__none__', name: '未分类', color: '#94a3b8', n: counts[''] }] : []),
   ];
@@ -75,11 +78,18 @@ function visibleSites() {
   let list = S.sites.filter(s => {
     if (activeCat === '__none__') { if (s.category) return false; }
     else if (activeCat === '__scripts__') { if (s.mode !== 'script') return false; }
+    else if (activeCat === '__vaults__') { if (s.mode !== 'vault') return false; }
     else if (activeCat !== '__all__' && s.category !== activeCat) return false;
-    if (onlineOnly && s.status !== 'online') return false;
+    if (onlineOnly && s.status !== 'online' && s.mode !== 'vault') return false;
     if (keyword) {
+      const v = s.mode === 'vault' ? vaultOf(s) : null;
+      const extra = v ? [
+        ...v.links.flatMap(l => [l.name, l.url, l.note]),
+        ...v.accounts.flatMap(a => [a.name, a.username, a.note]),
+        v.memo,
+      ] : [];
       const hay = [s.name, s.url, s.description, s.category, s.local_path,
-                   s.root_path, s.launch_cmd, ...(s.tags || [])].join(' ').toLowerCase();
+                   s.root_path, s.launch_cmd, ...(s.tags || []), ...extra].join(' ').toLowerCase();
       if (!hay.includes(keyword)) return false;
     }
     return true;
@@ -98,12 +108,19 @@ const ICONS = {
   logs: '<path d="M4 6h16M4 12h16M4 18h10"></path>',
   edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"></path>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>',
+  memo: '<path d="M5 3h11l3 3v15H5z"></path><path d="M16 3v4h3M8 11h8M8 15h8M8 19h5"></path>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle>',
+  eyeoff: '<path d="M3 3l18 18"></path><path d="M10.6 6.2A10.9 10.9 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-2.3 3.1M6.3 7.8A17 17 0 0 0 2 12s3.5 7 10 7a10.8 10.8 0 0 0 4.1-.8"></path>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" class="ico">${ICONS[k]}</svg>`;
 const mini = (act, title, label, k, cls = '') =>
   `<button class="mini ${cls}" data-act="${act}" title="${title}">${svg(k)}${label}</button>`;
 
 function cardHTML(s) {
+  if (s.mode === 'vault') return vaultCardHTML(s);
   const online = s.status === 'online';
   const stateCls = online ? 'online' : s.status === 'running' ? 'running' : s.status === 'local' ? 'local' : '';
   const stat = online ? `● ${s.latency_ms ?? '-'}ms`
@@ -141,14 +158,40 @@ function cardHTML(s) {
   </div>`;
 }
 
+const vaultOf = s => s.vault || { links: [], accounts: [], memo: '' };
+function vaultCardHTML(s) {
+  const v = vaultOf(s);
+  const links = v.links || [], accounts = v.accounts || [];
+  const first = links.find(l => (l.url || '').trim());
+  const actions = [
+    mini('memo', '打开备忘录：查看 / 编辑网址、账号与备忘', '备忘录', 'memo', 'memo-main'),
+    first ? mini('open', '打开第一个网址：' + first.url, '打开', 'open') : '',
+    mini('edit', '编辑分组信息', '', 'edit', 'icon-btn'),
+  ].join('');
+  return `<div class="card" style="--card-accent:${accent(s)}" data-id="${s.id}">
+    <div class="card-top">
+      <div class="site-ico">${iconOf(s)}</div>
+      <div class="site-meta">
+        <div class="site-name"><span class="status-dot local"></span><span title="${esc(s.name)}">${esc(s.name)}</span>${s.pinned ? '<span class="pin">★</span>' : ''}</div>
+        <div class="site-url" title="${esc(first ? first.url : '')}">${esc(first ? hostOf(first.url) : '尚未添加网址')}</div>
+      </div>
+    </div>
+    <div class="card-badges"><span class="badge-vault">分组</span><span class="badge-mode">${links.length} 网址 · ${accounts.length} 账号</span><span class="card-state local">收藏夹</span></div>
+    ${s.description ? `<p class="site-desc">${esc(s.description)}</p>` : '<p class="site-desc"></p>'}
+    ${(s.tags && s.tags.length) ? `<div class="tags">${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    <div class="card-foot">${actions}</div>
+  </div>`;
+}
+
 function render() {
   renderSide();
   const list = visibleSites();
   $('#grid').innerHTML = list.map(cardHTML).join('');
   $('#empty').classList.toggle('hidden', list.length > 0);
   $('#viewTitle').textContent = activeCat === '__all__' ? '全部站点'
-    : activeCat === '__none__' ? '未分类' : activeCat === '__scripts__' ? '脚本 / Mock 服务' : activeCat;
-  $('#viewSub').textContent = `共 ${list.length} 个站点 · ${S.stats.online || 0} 个在线 · ${S.stats.hosted || 0} 个内置托管 · ${S.sites.filter(s => s.mode === 'script').length} 个脚本服务 · ${S.stats.running || 0} 个启动的服务`;
+    : activeCat === '__none__' ? '未分类' : activeCat === '__scripts__' ? '脚本 / Mock 服务'
+    : activeCat === '__vaults__' ? '分组卡片（网址 / 账号收藏）' : activeCat;
+  $('#viewSub').textContent = `共 ${list.length} 个站点 · ${S.stats.online || 0} 个在线 · ${S.stats.hosted || 0} 个内置托管 · ${S.sites.filter(s => s.mode === 'script').length} 个脚本服务 · ${S.stats.vaults || 0} 个分组（${S.stats.vault_links || 0} 网址 / ${S.stats.vault_accounts || 0} 账号） · ${S.stats.running || 0} 个启动的服务`;
   $$('#grid .card').forEach(card => {
     card.querySelectorAll('[data-act]').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); siteAction(+card.dataset.id, btn.dataset.act); });
   });
@@ -168,7 +211,12 @@ async function siteAction(id, act) {
   const s = S.sites.find(x => x.id === id); if (!s) return;
   try {
     if (act === 'open') {
-      if (s.mode === 'file') {
+      if (s.mode === 'vault') {
+        const first = (vaultOf(s).links || []).find(l => (l.url || '').trim());
+        if (!first) return toast('这个分组还没有网址', 'err');
+        window.open(normalizeURL(first.url), '_blank');
+        api(`/api/sites/${id}/visit`, 'POST', {}).then(r => { s.visits = r.site.visits; });
+      } else if (s.mode === 'file') {
         const r = await api(`/api/sites/${id}/open-file`, 'POST', {});
         toast(r.message || '已打开', 'ok'); await refresh();
       } else {
@@ -192,8 +240,14 @@ async function siteAction(id, act) {
       openLogs(s);
     } else if (act === 'edit') {
       openModal(s);
+    } else if (act === 'memo') {
+      await openVault(s);
     }
   } catch (e) { toast(e.message, 'err'); await refresh(); }
+}
+function normalizeURL(u) {
+  u = (u || '').trim();
+  return /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(u) ? u : 'http://' + u;
 }
 
 /* ---------- 编辑弹窗 ---------- */
@@ -220,12 +274,13 @@ function openModal(site) {
 function applyMode() {
   const m = $('#f_mode').value;
   const isScript = m === 'script';
+  const isVault = m === 'vault';
   const isLocal = m === 'folder' || m === 'file';
   $('#field_url').classList.toggle('hidden', m !== 'url');
   $('#launchSection').classList.toggle('hidden', m !== 'url');
   $('#scriptSection').classList.toggle('hidden', !isScript);
-  $('#field_local_path').classList.toggle('hidden', isScript);
-  $('#autoStartWrap').classList.toggle('hidden', isLocal);
+  $('#field_local_path').classList.toggle('hidden', isScript || isVault);
+  $('#autoStartWrap').classList.toggle('hidden', isLocal || isVault);
   $('#field_entry').classList.toggle('hidden', !isLocal);
   $('#pathRequired').classList.toggle('hidden', !isLocal);
   $('#field_stop_cmd').classList.toggle('hidden', !isScript || $('#f_stop_mode').value !== 'command');
@@ -235,6 +290,8 @@ function applyMode() {
     ? '浏览器直开：用系统默认浏览器打开 <code>file://</code> 入口文件，不经过 HTTP。若页面用了 fetch / ES module，可能受浏览器本地文件限制，建议改用「内置托管」。'
     : isScript
     ? '脚本 / Mock 服务：填根路径与启动指令。<b>后台</b>隐藏运行、输出写入日志文件；<b>前台</b>弹出控制台窗口可直接看输出。停止默认结束进程树并关闭窗口，也可配置先执行停止指令做优雅关闭。'
+    : isVault
+    ? '网址 / 账号分组：给这个分组起个名字即可（任何维度都行）。保存后点卡片上的「备忘录」，维护网址收藏、账号密码与备忘文本；需要再归类时可用「分类」字段。'
     : 'HTTP 服务：填写访问地址；如需 LocalHub 帮你拉起服务，在下方填写启动命令。';
 }
 $('#f_mode').onchange = applyMode;
@@ -247,19 +304,21 @@ $('#f_color').oninput = (e) => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) $
 $('#btnSave').onclick = async () => {
   const id = $('#f_id').value;
   const mode = $('#f_mode').value;
+  const isVault = mode === 'vault';
   const payload = {
     mode, entry: $('#f_entry').value.trim() || 'index.html',
     name: $('#f_name').value.trim(),
-    url: mode === 'script' ? $('#f_script_url').value.trim() : $('#f_url').value.trim(),
+    url: isVault ? '' : (mode === 'script' ? $('#f_script_url').value.trim() : $('#f_url').value.trim()),
     category: $('#f_category').value.trim(), tags: $('#f_tags').value.split(/[,，]/).map(x => x.trim()).filter(Boolean),
     icon: $('#f_icon').value.trim(), color: $('#f_color').value.trim(),
-    description: $('#f_description').value.trim(), local_path: $('#f_local_path').value.trim(),
-    launch_cmd: mode === 'script' ? $('#f_script_cmd').value.trim() : $('#f_launch_cmd').value.trim(),
-    launch_cwd: $('#f_launch_cwd').value.trim(),
-    port: mode === 'script' ? $('#f_script_port').value : $('#f_port').value,
-    root_path: $('#f_root_path').value.trim(), run_mode: $('#f_run_mode').value,
-    stop_mode: $('#f_stop_mode').value, stop_cmd: $('#f_stop_cmd').value.trim(),
-    auto_start: $('#f_auto_start').checked, pinned: $('#f_pinned').checked,
+    description: $('#f_description').value.trim(),
+    local_path: isVault ? '' : $('#f_local_path').value.trim(),
+    launch_cmd: isVault ? '' : (mode === 'script' ? $('#f_script_cmd').value.trim() : $('#f_launch_cmd').value.trim()),
+    launch_cwd: isVault ? '' : $('#f_launch_cwd').value.trim(),
+    port: isVault ? '' : (mode === 'script' ? $('#f_script_port').value : $('#f_port').value),
+    root_path: isVault ? '' : $('#f_root_path').value.trim(), run_mode: $('#f_run_mode').value,
+    stop_mode: $('#f_stop_mode').value, stop_cmd: isVault ? '' : $('#f_stop_cmd').value.trim(),
+    auto_start: isVault ? false : $('#f_auto_start').checked, pinned: $('#f_pinned').checked,
   };
   if (!payload.name) return toast('请填写站点名称', 'err');
   if (mode === 'folder' || mode === 'file') {
@@ -281,6 +340,140 @@ $('#btnDelete').onclick = async () => {
   if (!confirm('确定删除这个站点吗？（不会删除本地文件）')) return;
   try { await api(`/api/sites/${id}`, 'DELETE'); closeModals(); toast('已删除', 'ok'); await refresh(); }
   catch (e) { toast(e.message, 'err'); }
+};
+
+/* ---------- 分组卡片 · 备忘录（网址收藏 / 账号密码 / 备忘文本） ---------- */
+let vaultSite = null, vaultData = null, vaultTab = 'links';
+const clone = o => JSON.parse(JSON.stringify(o));
+const VAULT_PANES = { links: '#vaultPaneLinks', accounts: '#vaultPaneAccounts', memo: '#vaultPaneMemo' };
+
+async function openVault(s) {
+  vaultSite = s;
+  try {
+    const r = await api(`/api/sites/${s.id}/vault`);
+    vaultData = clone(r.vault);
+  } catch (e) { return toast(e.message, 'err'); }
+  $('#vaultTitle').textContent = `备忘录 · ${s.name}`;
+  $('#vaultEnv').textContent = s.category ? `分类：${s.category}` : '未分类';
+  $('#vaultMemo').value = vaultData.memo || '';
+  $('#vaultFootTip').textContent = '';
+  switchVaultTab('links');
+  renderVault();
+  $('#vaultModal').classList.remove('hidden');
+}
+function switchVaultTab(t) {
+  vaultTab = t;
+  $$('.vault-tab').forEach(b => b.classList.toggle('active', b.dataset.vt === t));
+  Object.entries(VAULT_PANES).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== t));
+}
+function markDirty() { $('#vaultFootTip').textContent = '● 有未保存的修改'; }
+
+function renderVault() {
+  const v = vaultData;
+  $('#vtLinks').textContent = v.links.length;
+  $('#vtAccounts').textContent = v.accounts.length;
+  $('#vaultLinks').innerHTML = v.links.length ? v.links.map((l, i) => `
+    <div class="vault-row" data-kind="links" data-i="${i}">
+      <div class="vault-row-fields">
+        <input class="v-in" data-f="name" value="${esc(l.name)}" placeholder="名称，如：管理后台">
+        <input class="v-in v-url" data-f="url" value="${esc(l.url)}" placeholder="https://...">
+        <input class="v-in" data-f="note" value="${esc(l.note)}" placeholder="备注（可选）">
+      </div>
+      <div class="vault-row-ops">
+        <button class="v-op" data-op="openlink" title="在新窗口打开">${svg('open')}</button>
+        <button class="v-op" data-op="copy" data-val="${esc(l.url)}" data-label="网址" title="复制网址">${svg('copy')}</button>
+        <button class="v-op danger" data-op="del" title="删除这条">${svg('trash')}</button>
+      </div>
+    </div>`).join('') : '<div class="vault-empty">还没有网址，点下方「+ 添加网址」</div>';
+  $('#vaultAccounts').innerHTML = v.accounts.length ? v.accounts.map((a, i) => `
+    <div class="vault-row" data-kind="accounts" data-i="${i}">
+      <div class="vault-row-fields">
+        <input class="v-in" data-f="name" value="${esc(a.name)}" placeholder="系统 / 用途，如：后台管理员">
+        <input class="v-in" data-f="username" value="${esc(a.username)}" placeholder="用户名">
+        <div class="v-secret"><input class="v-in" data-f="password" type="password" value="${esc(a.password)}" placeholder="密码"><button class="v-op" data-op="peek" title="显示 / 隐藏密码">${svg('eye')}</button></div>
+        <input class="v-in" data-f="note" value="${esc(a.note)}" placeholder="备注（可选）">
+      </div>
+      <div class="vault-row-ops">
+        <button class="v-op" data-op="copy" data-val="${esc(a.username)}" data-label="用户名" title="复制用户名">${svg('copy')}</button>
+        <button class="v-op" data-op="copypass" title="复制密码">${svg('copy')}</button>
+        <button class="v-op danger" data-op="del" title="删除这条">${svg('trash')}</button>
+      </div>
+    </div>`).join('') : '<div class="vault-empty">还没有账号，点下方「+ 添加账号」</div>';
+}
+
+async function copyText(t, label) {
+  if (!t) return toast((label || '内容') + '为空', 'err');
+  try { await navigator.clipboard.writeText(t); }
+  catch {
+    const ta = document.createElement('textarea');
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch {} ta.remove();
+  }
+  toast(`${label || '内容'}已复制`, 'ok');
+}
+function focusLastRow(sel) {
+  const rows = $$(sel + ' .vault-row');
+  rows[rows.length - 1]?.querySelector('input')?.focus();
+}
+
+$('#vaultModal').oninput = (e) => {
+  if (!vaultData) return;
+  const t = e.target;
+  if (t.id === 'vaultMemo') { vaultData.memo = t.value; markDirty(); return; }
+  const row = t.closest('.vault-row');
+  if (!row || !t.dataset.f) return;
+  vaultData[row.dataset.kind][+row.dataset.i][t.dataset.f] = t.value;
+  markDirty();
+};
+$('#vaultModal').addEventListener('click', async (e) => {
+  const tab = e.target.closest('.vault-tab');
+  if (tab) return switchVaultTab(tab.dataset.vt);
+  const btn = e.target.closest('[data-op]');
+  if (!btn || !vaultData) return;
+  const row = btn.closest('.vault-row');
+  const kind = row?.dataset.kind, i = row ? +row.dataset.i : -1;
+  const op = btn.dataset.op;
+  if (op === 'del') { vaultData[kind].splice(i, 1); renderVault(); markDirty(); }
+  else if (op === 'openlink') {
+    const u = (vaultData[kind][i].url || '').trim();
+    if (!u) return toast('请先填写网址', 'err');
+    window.open(normalizeURL(u), '_blank');
+  } else if (op === 'peek') {
+    const inp = row.querySelector('[data-f="password"]');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.innerHTML = svg(show ? 'eyeoff' : 'eye');
+    btn.title = show ? '隐藏密码' : '显示密码';
+  } else if (op === 'copy') await copyText(btn.dataset.val || '', btn.dataset.label || '内容');
+  else if (op === 'copypass') await copyText(row.querySelector('[data-f="password"]').value || '', '密码');
+});
+$('#btnAddLink').onclick = () => {
+  vaultData.links.push({ name: '', url: '', note: '' });
+  renderVault(); markDirty(); focusLastRow('#vaultLinks');
+};
+$('#btnAddAccount').onclick = () => {
+  vaultData.accounts.push({ name: '', username: '', password: '', note: '' });
+  renderVault(); markDirty(); focusLastRow('#vaultAccounts');
+};
+$('#btnSaveVault').onclick = async () => {
+  if (!vaultSite || !vaultData) return;
+  const trim = x => String(x || '').trim();
+  const v = {
+    links: vaultData.links.map(l => ({ name: trim(l.name), url: trim(l.url), note: trim(l.note) }))
+      .filter(l => l.name || l.url),
+    accounts: vaultData.accounts.map(a => ({ name: trim(a.name), username: trim(a.username), password: String(a.password || ''), note: trim(a.note) }))
+      .filter(a => a.name || a.username || a.password),
+    memo: $('#vaultMemo').value,
+  };
+  try {
+    const r = await api(`/api/sites/${vaultSite.id}/vault`, 'PUT', { vault: v });
+    vaultData = clone(r.site.vault);
+    $('#vaultMemo').value = vaultData.memo || '';
+    renderVault();
+    $('#vaultFootTip').textContent = '已保存';
+    toast('备忘录已保存', 'ok');
+    await refresh();
+  } catch (e) { toast(e.message, 'err'); }
 };
 
 /* ---------- 日志 ---------- */
