@@ -12,7 +12,11 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark"><span></span><span></span><span></span><span></span></div>
-      <div><div class="brand-name">LocalHub</div><div class="brand-sub">本地网站聚合管理</div></div>
+      <div class="brand-text"><div class="brand-name" id="brandName">LocalHub</div><div class="brand-sub" id="brandSub">本地网站聚合管理</div></div>
+      <div class="mode-switch" id="modeSwitch" title="在 LocalHub 与 LocalFavorites 之间切换">
+        <button class="ms-btn active" data-mode="hub">Hub</button>
+        <button class="ms-btn" data-mode="fav">Favorites</button>
+      </div>
     </div>
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
@@ -20,33 +24,39 @@
       <kbd>/</kbd>
     </div>
     <div class="top-actions">
-      <button class="btn ghost" id="btnCheckAll" title="立即检测所有站点状态">
-        <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg><span>检测</span>
-      </button>
-      <button class="btn ghost icon-only" id="btnStopAll" title="停止全部服务（含前台窗口）">
-        <svg viewBox="0 0 24 24" class="ico"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
-      </button>
+      <div class="act-group hub-only" id="hubEarlyActions">
+        <button class="btn ghost" id="btnCheckAll" title="立即检测所有站点状态">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg><span>检测</span>
+        </button>
+        <button class="btn ghost icon-only" id="btnStopAll" title="停止全部服务（含前台窗口）">
+          <svg viewBox="0 0 24 24" class="ico"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
+        </button>
+        <button class="btn ghost" id="btnTools" title="工具库：扫描本地工具目录、读取 README">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path></svg><span>工具库</span>
+        </button>
+      </div>
       <button class="btn ghost icon-only" id="btnTheme" title="切换主题">
         <svg viewBox="0 0 24 24" class="ico"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
       </button>
-      <button class="btn ghost" id="btnTools" title="工具库：扫描本地工具目录、检测变更、读取 README">
-        <svg viewBox="0 0 24 24" class="ico"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5M2 12l10 5 10-5"></path></svg><span>工具库</span>
-      </button>
-      <button class="btn ghost icon-only" id="btnSettings" title="设置 / 备份">
+      <button class="btn ghost icon-only hub-only" id="btnSettings" title="设置 / 备份">
         <svg viewBox="0 0 24 24" class="ico"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.4-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
       </button>
-      <button class="btn primary" id="btnAdd">
+      <div class="act-group hub-only"><button class="btn primary" id="btnAdd">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"></path></svg><span>新增站点</span>
-      </button>
+      </button></div>
+      <div class="act-group fav-only hidden" id="favActions">
+        <button class="btn ghost" id="btnAddGroup"><svg viewBox="0 0 24 24" class="ico"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>新增分组</span></button>
+        <button class="btn primary" id="btnAddFav"><svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"></path></svg><span>新增收藏</span></button>
+      </div>
     </div>
   </header>
 
   <div class="body">
     <aside class="sidebar">
-      <div class="side-title">分类</div>
+      <div class="side-title" id="sideTitle">分类</div>
       <nav id="catList"></nav>
       <div class="side-divider"></div>
-      <div class="side-title">状态概览</div>
+      <div class="side-title" id="statTitle">状态概览</div>
       <div class="stat-box" id="statBox"></div>
       <div class="side-foot">
         <div class="side-hint">服务运行于 <b id="hubAddr">127.0.0.1:8787</b></div>
@@ -60,7 +70,7 @@
           <h1 id="viewTitle">全部站点</h1>
           <p class="subtitle" id="viewSub">集中管理你的本地站点与服务</p>
         </div>
-        <div class="head-right">
+        <div class="head-right hub-only" id="hubHeadRight">
           <span class="filter-chip" id="onlineOnlyToggle" title="只看在线站点">● 仅在线</span>
           <select id="sortSel" class="select-sm">
             <option value="custom">自定义排序</option>
@@ -69,13 +79,14 @@
             <option value="visits">按访问次数</option>
           </select>
         </div>
+        <div class="head-right fav-only hidden"><span class="fav-crumb" id="favCrumb"></span></div>
       </div>
       <div id="grid" class="grid"></div>
       <div id="empty" class="empty hidden">
         <div class="empty-ico">▦</div>
-        <h3>这里还没有站点</h3>
-        <p>点击右上角「新增站点」，把你的本地网站登记进来</p>
-        <button class="btn primary" onclick="document.getElementById('btnAdd').click()">添加第一个站点</button>
+        <h3 id="emptyTitle">这里还没有站点</h3>
+        <p id="emptyText">点击右上角「新增站点」，把你的本地网站登记进来</p>
+        <button class="btn primary" id="emptyBtn">添加第一个站点</button>
       </div>
     </main>
   </div>
@@ -94,7 +105,6 @@
             <option value="folder">本地文件夹 · 内置托管（推荐，自动获得 http 地址）</option>
             <option value="file">本地文件 · 浏览器直开（file://）</option>
             <option value="script">Python 脚本 / Mock 服务（快速启动）</option>
-            <option value="vault">网址 / 账号分组（自定义分组名 + 备忘录）</option>
           </select>
         </label>
         <label class="field span2"><span>站点名称 <i>*</i></span><input id="f_name" placeholder="例如：报表看板"></label>
@@ -175,7 +185,7 @@
         <button class="btn ghost" id="btnImport">导入备份（合并）</button>
         <input type="file" id="importFile" accept="application/json" hidden>
       </div>
-      <p class="tip">数据存放在 <code>local-hub/data/hub.db</code>（SQLite3），日志在 <code>data/logs/</code>。导入合并按站点名称去重。</p>
+      <p class="tip">数据存放在 <code>local-hub/data/hub.db</code>（SQLite3），日志在 <code>data/logs/</code>。备份同时包含 LocalHub 站点与 LocalFavorites 收藏数据。</p>
       <div class="section-title">分类管理</div>
       <div id="catManager" class="cat-manager"></div>
       <div class="add-cat"><input id="newCatName" placeholder="新分类名称"><button class="btn ghost sm" id="btnAddCat">添加</button></div>
@@ -216,38 +226,70 @@
   </div>
 </div>
 
-<!-- 分组卡片 · 备忘录弹窗（网址收藏 / 账号密码 / 备忘文本） -->
-<div class="modal-mask hidden" id="vaultModal">
-  <div class="modal wide">
-    <div class="modal-head">
-      <h2 id="vaultTitle">备忘录</h2>
-      <div class="vault-head-right"><span class="vault-env" id="vaultEnv"></span><button class="close" data-close>×</button></div>
-    </div>
+<!-- LocalFavorites：分组编辑 -->
+<div class="modal-mask hidden" id="groupModal">
+  <div class="modal narrow">
+    <div class="modal-head"><h2 id="groupModalTitle">新增分组</h2><button class="close" data-close>×</button></div>
     <div class="modal-body">
-      <div class="vault-tabs">
-        <button class="vault-tab active" data-vt="links">网址收藏 <span id="vtLinks">0</span></button>
-        <button class="vault-tab" data-vt="accounts">账号密码 <span id="vtAccounts">0</span></button>
-        <button class="vault-tab" data-vt="memo">备忘录</button>
-        <span class="spacer"></span>
-        <span class="vault-safe">仅保存在本机 hub.db，密码默认隐藏</span>
+      <input type="hidden" id="g_id">
+      <div class="form-grid">
+        <label class="field span2"><span>分组名称 <i>*</i></span><input id="g_name" placeholder="自己起个名字，例如：客户 A / 内部系统 / 常用"></label>
+        <label class="field"><span>图标（emoji 或单字）</span><input id="g_icon" placeholder="📁"></label>
+        <label class="field"><span>主题色</span><div class="color-row"><input type="color" id="g_colorPicker" value="#8b5cf6"><input id="g_color" placeholder="#8b5cf6"></div></label>
+        <label class="field span2"><span>描述</span><input id="g_description" placeholder="这个分组放什么（可选）"></label>
       </div>
-      <div class="vault-pane" id="vaultPaneLinks">
-        <div class="vault-list" id="vaultLinks"></div>
-        <button class="btn ghost sm vault-add" id="btnAddLink">+ 添加网址</button>
-      </div>
-      <div class="vault-pane hidden" id="vaultPaneAccounts">
-        <div class="vault-list" id="vaultAccounts"></div>
-        <button class="btn ghost sm vault-add" id="btnAddAccount">+ 添加账号</button>
-      </div>
-      <div class="vault-pane hidden" id="vaultPaneMemo">
-        <textarea id="vaultMemo" class="vault-textarea" placeholder="记录这个分组相关的说明、地址、注意事项、临时口令等…"></textarea>
-      </div>
+      <p class="tip">分组名就是卡片名，维度完全由你定。分组下可以放任意多条网址收藏。</p>
     </div>
     <div class="modal-foot">
-      <span class="vault-foot-tip" id="vaultFootTip"></span>
-      <div class="spacer"></div>
-      <button class="btn ghost" data-close>关闭</button>
-      <button class="btn primary" id="btnSaveVault">保存备忘录</button>
+      <button class="btn danger ghost hidden" id="btnDeleteGroup">删除分组</button>
+      <div class="spacer"></div><button class="btn ghost" data-close>取消</button><button class="btn primary" id="btnSaveGroup">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- LocalFavorites：收藏编辑 -->
+<div class="modal-mask hidden" id="favModal">
+  <div class="modal narrow">
+    <div class="modal-head"><h2 id="favModalTitle">新增收藏</h2><button class="close" data-close>×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="v_id">
+      <div class="form-grid">
+        <label class="field span2"><span>名称 <i>*</i></span><input id="v_name" placeholder="例如：管理后台 / OA / 监控平台"></label>
+        <label class="field span2"><span>网址</span><input id="v_url" placeholder="http://10.0.0.1:8080/admin"></label>
+        <label class="field span2"><span>所属分组</span><select id="v_group"><option value="">未分组</option></select></label>
+        <label class="field"><span>图标（emoji 或单字）</span><input id="v_icon" placeholder="🌐"></label>
+        <label class="field"><span>主题色</span><div class="color-row"><input type="color" id="v_colorPicker" value="#2563eb"><input id="v_color" placeholder="#2563eb"></div></label>
+        <label class="field span2"><span>标签（逗号分隔）</span><input id="v_tags" placeholder="内部, 常用"></label>
+        <label class="field span2"><span>描述</span><input id="v_description" placeholder="一句话说明（可选）"></label>
+      </div>
+      <p class="tip">用户名、密码和备忘录在保存后点卡片上的「备忘录」维护。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger ghost hidden" id="btnDeleteFav">删除收藏</button>
+      <div class="spacer"></div><button class="btn ghost" data-close>取消</button><button class="btn primary" id="btnSaveFav">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- LocalFavorites：备忘录（账号密码 + 备忘文本） -->
+<div class="modal-mask hidden" id="memoModal">
+  <div class="modal narrow">
+    <div class="modal-head"><h2 id="memoTitle">备忘录</h2><button class="close" data-close>×</button></div>
+    <div class="modal-body">
+      <div class="memo-link" id="memoLink"></div>
+      <div class="form-grid">
+        <label class="field span2"><span>用户名</span><input id="m_username" placeholder="登录账号"></label>
+        <label class="field span2"><span>密码</span>
+          <div class="secret-row"><input id="m_password" type="password" placeholder="登录密码"><button class="btn ghost sm" id="btnPeekPwd">显示</button><button class="btn ghost sm" id="btnCopyPwd">复制</button></div>
+        </label>
+        <label class="field span2"><span>账号备注</span><input id="m_account_note" placeholder="如：定期改密 / 仅内网可用"></label>
+        <label class="field span2"><span>备忘录</span><textarea id="m_memo" class="memo-textarea" placeholder="记录这个网站相关的说明、地址、注意事项、临时口令等…"></textarea></label>
+      </div>
+      <p class="tip">账号密码以明文保存在本机 hub.db，仅供本机速查；服务只绑定 127.0.0.1。</p>
+    </div>
+    <div class="modal-foot">
+      <span class="memo-tip" id="memoTip"></span>
+      <div class="spacer"></div><button class="btn ghost" data-close>关闭</button><button class="btn primary" id="btnSaveMemo">保存备忘录</button>
     </div>
   </div>
 </div>

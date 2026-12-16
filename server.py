@@ -17,6 +17,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import db
+import favorites
 import launcher
 import tools
 
@@ -228,12 +229,18 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/stats":
             return self.ok(db.stats())
         if path == "/api/export":
-            return self._send(200, db.export_all(), extra={
+            data = db.export_all()
+            data["favorites"] = favorites.export_all()
+            return self._send(200, data, extra={
                 "Content-Disposition": 'attachment; filename="localhub-backup.json"'})
         if path == "/api/import" and method == "POST":
             data = self.body_json()
             payload = data.get("payload", data)
-            return self.ok(db.import_all(payload, merge=bool(data.get("merge", True))))
+            merge = bool(data.get("merge", True))
+            r = db.import_all(payload, merge=merge)
+            if payload.get("favorites"):
+                r["favorites"] = favorites.import_all(payload["favorites"], merge=merge)
+            return self.ok(r)
 
         # /api/settings
         if path == "/api/settings":
@@ -250,6 +257,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/stop-all" and method == "POST":
             return self.ok({"results": launcher.stop_all(),
                             "sites": db.list_sites(), "stats": db.stats()})
+
+        # /api/fav/* —— LocalFavorites：与 LocalHub 站点数据完全隔离
+        if seg and seg[0] == "fav":
+            return self.fav_api(method, path, seg)
 
         # /api/tools/* —— 工具库：即时扫描、README
         if path == "/api/tools/scan" and method == "POST":
@@ -372,16 +383,6 @@ class Handler(BaseHTTPRequestHandler):
             if action == "visit" and method == "POST":
                 db.record_visit(sid)
                 return self.ok({"site": db.get_site(sid)})
-            # 环境分组的备忘录：网址收藏 / 账号密码 / 自由备忘
-            if action == "vault":
-                if (site.get("mode") or "url") != "vault":
-                    return self.fail("该站点不是「分组」类型")
-                if method == "GET":
-                    return self.ok({"vault": site["vault"]})
-                if method == "PUT":
-                    d = self.body_json()
-                    vault = d.get("vault", d)
-                    return self.ok({"site": db.update_site(sid, {"vault": vault})})
             if action == "logs":
                 if method == "GET":
                     return self.ok({"logs": launcher.read_logs(sid, (q.get("lines") or ["200"])[0])})
@@ -409,6 +410,83 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     return self.fail("打开失败: %s" % e)
 
+        return self.fail("未知接口: %s %s" % (method, path), 404)
+
+    # ---------- LocalFavorites API ----------
+    def fav_api(self, method, path, seg):
+        rest = seg[1:]
+        if path == "/api/fav/bootstrap" and method == "GET":
+            return self.ok({"groups": favorites.list_groups(),
+                            "items": favorites.list_items(),
+                            "stats": favorites.stats()})
+        if rest == ["groups"]:
+            if method == "GET":
+                return self.ok({"groups": favorites.list_groups()})
+            if method == "POST":
+                return self.ok({"group": favorites.create_group(self.body_json()),
+                                "groups": favorites.list_groups(),
+                                "stats": favorites.stats()})
+        if len(rest) == 2 and rest[0] == "groups":
+            try:
+                gid = int(rest[1])
+            except ValueError:
+                return self.fail("非法分组 ID")
+            g = favorites.get_group(gid)
+            if not g:
+                return self.fail("分组不存在", 404)
+            if method == "GET":
+                return self.ok({"group": g})
+            if method == "PUT":
+                return self.ok({"group": favorites.update_group(gid, self.body_json()),
+                                "groups": favorites.list_groups()})
+            if method == "DELETE":
+                favorites.delete_group(gid)
+                return self.ok({"message": "分组已删除，组内收藏变为未分组",
+                                "groups": favorites.list_groups(),
+                                "items": favorites.list_items(),
+                                "stats": favorites.stats()})
+        if rest == ["items"]:
+            if method == "GET":
+                return self.ok({"items": favorites.list_items()})
+            if method == "POST":
+                return self.ok({"item": favorites.create_item(self.body_json()),
+                                "items": favorites.list_items(),
+                                "groups": favorites.list_groups(),
+                                "stats": favorites.stats()})
+        if len(rest) >= 2 and rest[0] == "items":
+            try:
+                iid = int(rest[1])
+            except ValueError:
+                return self.fail("非法收藏 ID")
+            it = favorites.get_item(iid)
+            if not it:
+                return self.fail("收藏不存在", 404)
+            action = rest[2] if len(rest) > 2 else None
+            if action is None:
+                if method == "GET":
+                    return self.ok({"item": it})
+                if method == "PUT":
+                    return self.ok({"item": favorites.update_item(iid, self.body_json()),
+                                    "items": favorites.list_items(),
+                                    "groups": favorites.list_groups(),
+                                    "stats": favorites.stats()})
+                if method == "DELETE":
+                    favorites.delete_item(iid)
+                    return self.ok({"message": "已删除", "items": favorites.list_items(),
+                                    "groups": favorites.list_groups(),
+                                    "stats": favorites.stats()})
+            if action == "visit" and method == "POST":
+                return self.ok({"item": favorites.record_visit(iid)})
+            if action == "memo":
+                if method == "GET":
+                    return self.ok({"memo": {k: it[k] for k in
+                                             ("name", "url", "username", "password",
+                                              "account_note", "memo")}})
+                if method == "PUT":
+                    d = self.body_json()
+                    patch = {k: d[k] for k in
+                             ("username", "password", "account_note", "memo") if k in d}
+                    return self.ok({"item": favorites.update_item(iid, patch)})
         return self.fail("未知接口: %s %s" % (method, path), 404)
 
     # ---------- 内置静态托管：/s/<id>/... ----------
@@ -473,6 +551,7 @@ def main():
     args = ap.parse_args()
 
     db.init_db()
+    favorites.init()
     settings = db.get_settings()
     port = args.port or int(settings.get("hub_port", "8787"))
     db.HUB_PORT = port
